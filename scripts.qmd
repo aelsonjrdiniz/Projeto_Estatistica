@@ -1,0 +1,371 @@
+---
+title: "Relatório de Estatística: Dados de saúde pública e recursos financeiros"
+subtitle: "Modelagem do investimento em saúde nos munícipios visando sua predição estimada"
+author: "Aelson Júnior Araújo Diniz da Cunha, Pedro Henrique Malaquias da Silva, Beatriz de Souza Meneses"
+date: "2025-09-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Leitura dos dados
+
+```{r}
+if(!require(readxl)) install.packages("readxl")
+library(readxl)
+
+dados <- read_excel("./dados_saude_publica_recursos_financeiros.xlsx")
+
+```
+
+# Análise Exploratória
+## Análise inicial dos dados e verificação de ausência de linhas
+
+```{r}
+if(!require(skimr)) install.packages("skimr")
+library(skimr)
+skim(dados)
+```
+
+## Remoção de linhas com valores faltantes
+
+```{r}
+dados_limpos <- na.omit(dados)
+
+skim(dados_limpos)
+```
+
+## Análise exploratória mais detalhada dos dados
+
+```{r}
+summary(dados_limpos)
+```
+
+## Remoção de linhas com valores negativos incoerentes com o domínio
+
+```{r}
+
+colunas_positivas <- c("PIB_pc_milR$", "CoberturaAPS_pct", "Leitos_1000hab",
+                       "Medicos_1000hab", "CustoInsumos_indice", "MortInfantil_pormil",
+                       "Investimento_R$mi")
+
+for (col in colunas_positivas) {
+  dados_limpos <- dados_limpos[dados_limpos[[col]] >= 0, ]
+}
+
+summary(dados_limpos)
+```
+
+## Análise dos gráficos boxplot das variáveis quantitativas e busca por outliers
+
+```{r pressure, echo=FALSE}
+if(!require(ggplot2)) install.packages("ggplot2")
+library(ggplot2)
+
+printa_boxPlots <- function(data, nomes) {
+  for (col in nomes) {
+    print(
+      ggplot(data, aes(y = !!sym(col))) +
+        geom_boxplot() + 
+        theme_minimal() +
+        labs(title = paste("Boxplot de", col))
+    )
+  }
+}
+ 
+colunas_numericas <- c("PIB_pc_milR$", "IndicePobreza_pct", "CoberturaAPS_pct",
+                       "Pop65_pct", "Leitos_1000hab", "Medicos_1000hab",
+                       "CustoInsumos_indice", "MortInfantil_pormil", "Investimento_R$mi")
+
+
+printa_boxPlots(dados_limpos, colunas_numericas)
+```
+
+# Análise bivariada
+## Geração da matriz de correlação e busca por multicolinearidade nas variáveis quantitativas
+
+```{r}
+if(!require(corrplot)) install.packages("corrplot")
+library(corrplot)
+
+if(!require(psych)) install.packages("psych")
+library(psych)
+
+if(!require(dplyr)) install.packages("dplyr")
+library(dplyr)
+
+dados_num <- dados_limpos %>% select_if(is.numeric)
+
+corr_matrix <- cor(dados_num, use = "complete.obs")
+
+corr_matrix
+```
+
+## Análise bivariada da relação entre Investimento em milhão e as variáveis qualitativas do modelo
+
+```{r}
+ggplot(dados_limpos, aes(x = RepasseFederal, y = `Investimento_R$mi`)) +
+  geom_boxplot() + theme_minimal()
+
+ggplot(dados_limpos, aes(x = Regiao, y = `Investimento_R$mi`)) +
+  geom_boxplot() + theme_minimal()
+```
+
+# Geração dos modelos
+## Geração do modelo com todas as variáveis e verificação de multicolinearidade
+
+```{r}
+if(!require(car)) install.packages("car")
+library(car)
+
+modelo <- lm(
+  `Investimento_R$mi` ~ `PIB_pc_milR$` + Regiao + RepasseFederal + IndicePobreza_pct +
+    CoberturaAPS_pct + Pop65_pct + Leitos_1000hab + Medicos_1000hab +
+    CustoInsumos_indice + MortInfantil_pormil,
+  data = dados_limpos
+)
+
+vif(modelo)
+summary(modelo)
+```
+
+## Remoção da variável Medicos_1000hab por ela ser estatisticamente não significativa
+
+```{r}
+
+modelo1 <- update(modelo, . ~ . - Medicos_1000hab)
+
+vif(modelo1)
+summary(modelo1)
+
+
+```
+
+## Remoção da variável PIB_pc_milR\$ por ela não ser estatisticamente significativa
+
+```{r}
+modelo2 <- update(modelo1, . ~ . - `PIB_pc_milR$`)
+
+vif(modelo2)
+summary(modelo2)
+
+```
+
+## Remoção de variável Regiao pelo princípio da parcimônia
+
+```{r}
+
+modelo3 <- update(modelo2, . ~ . - Regiao)
+
+summary(modelo3)
+vif(modelo3)
+AIC(modelo2)
+AIC(modelo3)
+```
+
+## Análise bivariada das variáveis do modelo final
+
+```{r}
+dados_modelo <- dados_limpos %>% select_if(is.numeric) 
+dados_modelo <- dados_modelo %>% select(-`PIB_pc_milR$`, -Medicos_1000hab, -Municipio_ID)
+corr_matrix_modelo <- cor(dados_modelo, use = "complete.obs")
+
+corrplot(corr_matrix_modelo, method = "color", addCoef.col = "black")
+pairs.panels(dados_modelo)
+```
+
+# Análise de Pressupostos do modelo
+## Gráficos para análise de resíduos
+
+```{r}
+plot(modelo3)
+```
+
+## Analisando a normalidade do modelo
+
+```{r}
+if(!require(easystats)) install.packages("easystats")
+
+library(easystats)
+
+check_normality(modelo3) #%>% plot()
+```
+
+## Analisando a homocedasticidade do modelo
+
+```{r}
+check_heteroscedasticity(modelo3) #%>% plot()
+```
+
+## Checando a presença de outliers
+
+```{r}
+
+check_outliers(modelo3) # %>% plot()
+```
+
+## Checando colinearidade do modelo
+
+```{r}
+check_collinearity(modelo3)
+```
+
+## Checando todos os pressupostos de uma só vez
+
+```{r}
+check_model(modelo3)
+```
+
+# Geração de previsões com o modelo
+## Gerando amostras novas para os conjuntos de variáveis independentes
+
+```{r}
+novas.preditoras <- data.frame(IndicePobreza_pct=c(29.42, 44.09),
+                               CoberturaAPS_pct=c(52.48, 15.0),
+                               Pop65_pct=c(19.44, 12.0),
+                               Leitos_1000hab=c(3.59, 2.08),
+                               CustoInsumos_indice=c(122.21, 74.65),
+                               RepasseFederal=c("alto", "alto"),
+                               MortInfantil_pormil=c(33.30,33.30))
+  
+
+novas.preditoras %>% knitr::kable()
+```
+
+## Gerando o intervalo de confiança para a média
+
+```{r}
+tab_IC <- predict(modelo3, novas.preditoras,
+                  interval = "confidence")
+
+tab_IC <- as.data.frame(tab_IC)
+
+names(tab_IC) <- c("Média_Prevista",
+                   "Lim.inf",
+                   "Lim.sup")
+
+tab_IC
+```
+
+## Gerando o intervalo de predição
+
+```{r}
+tab_IP <- predict(modelo3, novas.preditoras,
+                  interval = "prediction")
+
+tab_IP <- as.data.frame(tab_IP, row.names = NULL)
+
+names(tab_IP) <- c("Valor_Previsto",
+                   "Lim.inf_prev",
+                   "Lim.sup_prev")
+
+tab_IP
+```
+
+## Observações quanto aos intervalos de confiança e predição
+
+```{r}
+tab_IC_e_IP <- cbind.data.frame(tab_IC, tab_IP)
+
+tab_IC_e_IP %>% knitr::kable()
+```
+
+## Selecionando 2 linhas do dataset
+
+```{r}
+
+linhas_desejadas <- c(1, 830)
+linhas <- dados_limpos[linhas_desejadas, ]
+linhas
+
+```
+
+## Geração dos intervalos de predição
+
+```{r}
+predicoes <- predict(modelo3, linhas, interval = "prediction")
+tab_IP <- as.data.frame(predicoes)
+
+names(tab_IP) <- c("Valor_Previsto",
+                   "Lim.inf_prev",
+                   "Lim.sup_prev")
+
+tab_IP
+```
+
+## Comparação das predições com os valores reais
+
+```{r}
+
+y_1 <- dados_limpos[["Investimento_R$mi"]][1]
+y_830 <- dados_limpos[["Investimento_R$mi"]][830]
+df_y <- data.frame(Valor_Real=c(y_1, y_830))
+
+tab_IP_reais <- cbind.data.frame(df_y, tab_IP)
+
+tab_IP_reais %>% knitr::kable()
+```
+
+# Analisando amostras anômalas
+## Analisando amostras que fogem do esperado
+
+```{r}
+
+amostras <- c(152,439,447,686,857)
+df_problematicos <- dados_limpos[amostras, ]
+df_problematicos
+```
+
+## Realizando intervalos de predição com essas amostras
+
+```{r}
+predicoes <- predict(modelo3, df_problematicos, interval = "prediction")
+tab_IP <- as.data.frame(predicoes)
+
+names(tab_IP) <- c("Valor_Previsto",
+                   "Lim.inf_prev",
+                   "Lim.sup_prev")
+
+tab_IP
+
+y_152 <- dados_limpos[["Investimento_R$mi"]][152]
+y_439 <- dados_limpos[["Investimento_R$mi"]][439]
+y_447 <- dados_limpos[["Investimento_R$mi"]][447]
+y_686 <- dados_limpos[["Investimento_R$mi"]][686]
+y_857 <- dados_limpos[["Investimento_R$mi"]][857]
+
+df_y <- data.frame(Valor_Real=c(y_152, y_439, y_447, y_686, y_857))
+
+tab_IP_reais <- cbind.data.frame(df_y, tab_IP)
+
+tab_IP_reais %>% knitr::kable()
+```
+
+## Investigando mais a fundo as amostras que fogem do esperado
+
+```{r}
+limites <- list()
+
+for (col in colunas_numericas) {
+  Q1 <- quantile(dados_limpos[[col]], 0.25)
+  Q3 <- quantile(dados_limpos[[col]], 0.75)
+  IQR_Valor = Q3 - Q1
+
+  limites[[col]] <- list(
+    inferior = Q1 - 1.5 * IQR_Valor,
+    superior = Q3 + 1.5 * IQR_Valor
+  )
+}
+
+df_limites <- as.data.frame(do.call(rbind, limites))
+colnames(df_limites) <- c("limite_inferior", "limite_superior")
+df_limites$amostra_152 <- as.numeric(dados_limpos[152, colunas_numericas])
+df_limites$amostra_439 <- as.numeric(dados_limpos[439, colunas_numericas])
+df_limites$amostra_447 <- as.numeric(dados_limpos[447, colunas_numericas])
+df_limites$amostra_686 <- as.numeric(dados_limpos[686, colunas_numericas])
+df_limites$amostra_857 <- as.numeric(dados_limpos[857, colunas_numericas])
+
+df_limites
+```

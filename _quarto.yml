@@ -1,0 +1,11 @@
+project:
+  title: "Teste"
+
+editor: visual
+
+format:
+  html:
+    self-contained: true
+    number-sections: true
+    toc: true
+    toc-depth: 3

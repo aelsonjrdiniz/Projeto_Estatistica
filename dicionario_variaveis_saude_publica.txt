@@ -1,0 +1,61 @@
+Descrição das variáveis da base de dados "Saúde Pública — Recursos Financeiros"
+
+1) Municipio_ID
+   - Tipo: Inteiro
+   - Significado: Identificador fictício do município (1 a 1000)
+   - Unidade: Sem unidade (código sequencial)
+
+2) Regiao
+   - Tipo: Categórica (N, NE, SE, S, CO)
+   - Significado: Região geográfica do Brasil
+   - Unidade: Não se aplica
+
+3) RepasseFederal
+   - Tipo: Categórica (baixo, medio, alto)
+   - Significado: Categoria de repasse de recursos do governo federal destinados à saúde
+   - Unidade: Não se aplica
+
+4) PIB_pc_milR$
+   - Tipo: Contínua
+   - Significado: Produto Interno Bruto per capita do município
+   - Unidade: Milhares de reais (R$ mil por habitante)
+
+5) IndicePobreza_pct
+   - Tipo: Contínua
+   - Significado: Percentual da população vivendo em situação de pobreza
+   - Unidade: Porcentagem (%)
+
+6) CoberturaAPS_pct
+   - Tipo: Contínua
+   - Significado: Cobertura da Atenção Primária à Saúde
+   - Unidade: Porcentagem (% da população coberta)
+
+7) Pop65_pct
+   - Tipo: Contínua
+   - Significado: Percentual da população com idade igual ou superior a 65 anos
+   - Unidade: Porcentagem (%)
+
+8) Leitos_1000hab
+   - Tipo: Contínua
+   - Significado: Número de leitos hospitalares disponíveis por 1000 habitantes
+   - Unidade: Leitos por 1000 habitantes
+
+9) Medicos_1000hab
+   - Tipo: Contínua
+   - Significado: Número de médicos disponíveis por 1000 habitantes
+   - Unidade: Médicos por 1000 habitantes
+
+10) CustoInsumos_indice
+    - Tipo: Contínua
+    - Significado: Índice relativo de custo de insumos médico-hospitalares (base=100)
+    - Unidade: Índice adimensional (quanto maior, mais caro)
+
+11) MortInfantil_pormil
+    - Tipo: Contínua
+    - Significado: Taxa de mortalidade infantil
+    - Unidade: Óbitos por 1000 nascidos vivos
+
+12) Investimento_R$mi
+    - Tipo: Contínua (variável dependente)
+    - Significado: Investimento anual em saúde no município
+    - Unidade: Milhões de reais (R$ milhões por ano)
